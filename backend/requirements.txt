@@ -2,4 +2,4 @@ flask
 pyotp
 argon2-cffi
 peewee
-pysqlcipher3; sys_platform == 'linux'
+qrcode
