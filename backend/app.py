@@ -9,8 +9,32 @@ app = Flask(__name__)
 def before_request():
     initialize_db()
 
+# Simple in-memory rate limiter: {ip: [timestamp, ...]}
+RATE_LIMIT_WINDOW = 60 # seconds
+RATE_LIMIT_MAX_REQUESTS = 5
+request_history = {}
+
+def check_rate_limit():
+    ip = request.remote_addr
+    now = datetime.datetime.now().timestamp()
+    
+    if ip not in request_history:
+        request_history[ip] = []
+    
+    # Clean old requests
+    request_history[ip] = [t for t in request_history[ip] if now - t < RATE_LIMIT_WINDOW]
+    
+    if len(request_history[ip]) >= RATE_LIMIT_MAX_REQUESTS:
+        return True
+    
+    request_history[ip].append(now)
+    return False
+
 @app.route('/verify-mfa', methods=['POST'])
 def verify_mfa():
+    if check_rate_limit():
+        return jsonify({'status': 'fail', 'message': 'Rate limit exceeded'}), 429
+
     data = request.json
     username = data.get('username')
     token = data.get('token')
